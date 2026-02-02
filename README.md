@@ -1,9 +1,10 @@
 # 🌊 Sea of Stories
 
-**Concept**
+## Setting
 You are a mercenary, traveling through space and taking odd jobs from story worlds to make a living. Those running these story worlds aren't happy with how things are going but can't be heavy handed in changing things directly. That's where you come in. You drop into stories in progress and get paid for one attempt each to interfere with characters and plot
 
-**Sea of Stories** is a modular, web-based "Choose Your Own Adventure" (CYOA) engine built with vanilla JavaScript. It features a unique "Run Mode" where players navigate through multiple distinct stories, accumulating scores and managing resources while trying to survive.
+## Sea of Stories
+ is a modular, web-based "Choose Your Own Adventure" (CYOA) engine built with vanilla JavaScript. It features a unique "Run Mode" where players navigate through multiple distinct stories, accumulating scores and managing resources while trying to survive.
 
 ## ✨ Features
 
