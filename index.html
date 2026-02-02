@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sea of Stories</title>
+    <link rel="stylesheet" href="style.css">
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&family=Lato:wght@300;400;700&display=swap"
+        rel="stylesheet">
+</head>
+
+<body>
+    <div id="game-container">
+        <!-- Main Menu -->
+        <div id="main-menu" class="screen active">
+            <h1 class="game-title">Sea of Stories</h1>
+            <!-- <button id="start-btn" class="btn">Start Journey</button> -->
+            <button id="continue-btn" class="btn hidden" style="background: #4caf50; border-color: #4caf50;">Resume
+                Run</button>
+            <button id="story-select-btn" class="btn">Select Story</button>
+            <button id="endings-btn" class="btn">Endings Gallery</button>
+            <div id="high-score-display" class="high-score"></div>
+        </div>
+
+        <!-- Story Selection Screen -->
+        <div id="story-selection-screen" class="screen hidden" style="background: rgba(0,0,0,0.9);">
+            <h2 class="game-title" style="font-size: 2.5rem;">Choose Your Path</h2>
+            <div id="stories-grid">
+                <!-- Stories injected here -->
+            </div>
+            <button id="close-story-select-btn" class="back-btn">Back</button>
+        </div>
+
+        <!-- Endings Gallery Screen -->
+        <div id="endings-screen" class="screen hidden" style="background: rgba(0,0,0,0.95);">
+            <h2 class="game-title" style="font-size: 3rem;">Endings</h2>
+            <div id="endings-grid">
+                <!-- Cards injected here -->
+            </div>
+            <button id="close-endings-btn" class="back-btn">Back</button>
+        </div>
+
+        <!-- Gameplay UI -->
+        <div id="gameplay-ui" class="screen hidden">
+            <!-- Inventory Panel -->
+            <div id="inventory-display" class="inventory-panel hidden">
+                <span class="inv-title">Inventory:</span>
+                <div id="inventory-items"></div>
+            </div>
+            <div id="score-hud" class="hud">Score: <span id="current-score-display">0</span></div>
+            <div id="story-container">
+                <div id="dialogue-box">
+                    <div id="story-text"></div>
+                    <div id="continue-indicator" class="hidden">▼</div>
+                </div>
+                <div id="choices-container" class="hidden">
+                    <!-- Buttons injected here -->
+                </div>
+            </div>
+            <div id="background-layer"></div>
+        </div>
+
+        <!-- Ending / Game Over Screen -->
+        <div id="ending-screen" class="screen hidden"
+            style="justify-content: center; align-items: center; text-align: center;">
+            <h1 id="ending-title">Game Over</h1>
+            <p id="ending-message" style="max-width: 600px; margin: 2rem 0; font-size: 1.2rem; line-height: 1.6;"></p>
+            <div id="final-score-display" class="high-score" style="margin-bottom: 2rem;">Final Score: 0</div>
+            <button id="restart-btn" class="btn">Return to Menu</button>
+        </div>
+    </div>
+
+    <script src="story-data.js"></script>
+    <script src="engine.js"></script>
+    <script src="main.js"></script>
+</body>
+
+</html>
