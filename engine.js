@@ -1,7 +1,8 @@
 class Engine {
-    constructor(storiesData, itemsData) {
+    constructor(storiesData, itemsData, introStoryData) {
         this.storiesData = storiesData;
         this.itemsData = itemsData || {};
+        this.introStoryData = introStoryData;
         this.currentStory = null;
         this.currentSceneId = null;
         this.currentLineIndex = 0;
@@ -11,7 +12,9 @@ class Engine {
         this.completedStories = []; // Array of story IDs
         this.inventory = new Set();
         this.flags = new Set();
+        this.flags = new Set();
         this.isRunActive = false;
+        this.currentTurn = 1;
 
         this.highScore = parseInt(localStorage.getItem('cyoa_high_score')) || 0;
 
@@ -25,6 +28,7 @@ class Engine {
         this.continueIndicator = document.getElementById('continue-indicator');
         this.choicesContainer = document.getElementById('choices-container');
         this.storyContainer = document.getElementById('story-container');
+        this.gameplayUI = document.getElementById('gameplay-ui');
 
         // Inventory Elements
         this.inventoryDisplay = document.getElementById('inventory-display');
@@ -48,7 +52,7 @@ class Engine {
         this.closeStorySelectBtn = document.getElementById('close-story-select-btn');
 
         // Bind input handler
-        this.storyContainer.addEventListener('click', () => this.handleInput());
+        this.gameplayUI.addEventListener('click', () => this.handleInput());
 
         // Bind Gallery Handlers
         if (this.endingsBtn) {
@@ -83,13 +87,27 @@ class Engine {
         this.inventory = new Set();
         this.flags = new Set();
         this.isRunActive = true;
-        this.openStorySelection();
-        this.renderInventory();
+        this.currentTurn = 1;
+
+        // Start Intro Story
+        if (this.introStoryData) {
+            this.currentStory = this.introStoryData;
+            document.getElementById('main-menu').classList.add('hidden');
+            this.storySelectionScreen.classList.add('hidden');
+            document.getElementById('gameplay-ui').classList.remove('hidden');
+            this.start();
+        } else {
+            this.openStorySelection(true); // Don't save empty state immediately
+            this.renderInventory();
+        }
     }
 
-    openStorySelection() {
+    openStorySelection(skipSave = false) {
         this.currentStory = null;
-        this.saveGame(); // Auto-save at selection
+        if (!skipSave) {
+            this.saveGame(); // Auto-save at selection
+        }
+        document.getElementById('gameplay-ui').classList.add('hidden'); // Fix: Hide gameplay UI
         document.getElementById('main-menu').classList.add('hidden');
         this.storySelectionScreen.classList.remove('hidden');
         this.renderStoriesGrid();
@@ -103,11 +121,31 @@ class Engine {
         statusHeader.style.gridColumn = '1 / -1';
         statusHeader.style.color = '#fff';
         statusHeader.style.marginBottom = '1rem';
-        statusHeader.innerText = `Current Run Score: ${this.runScore} | Stories Completed: ${this.completedStories.length}/${this.storiesData.length}`;
+        statusHeader.innerText = `Current Run Score: ${this.runScore} | Current Turn: ${this.currentTurn} | Missions Completed: ${this.completedStories.length}`;
         this.storiesGrid.appendChild(statusHeader);
 
+        let availableCount = 0;
+
         this.storiesData.forEach(story => {
+            // Hide stories marked as hidden (e.g., Finale)
+            if (story.isHidden) return;
+
             const isCompleted = this.completedStories.includes(story.id);
+            const startTurn = story.startTurn || 1;
+            const endTurn = story.endTurn || 999;
+            const isAvailable = this.currentTurn >= startTurn && this.currentTurn <= endTurn;
+
+            // Logic:
+            // - If Completed: Show it (Visual history), but it doesn't count as "Available" for the game loop.
+            // - If Expired (Not Completed & Not Available): Hide it.
+
+            if (isCompleted) {
+                // Show but don't count as new
+            } else if (!isAvailable) {
+                return;
+            } else {
+                availableCount++;
+            }
 
             const card = document.createElement('div');
             card.classList.add('story-card');
@@ -122,6 +160,9 @@ class Engine {
                 <div class="story-content">
                     <div class="story-title">${story.title} ${isCompleted ? '✅' : ''}</div>
                     <div class="story-desc">${story.description}</div>
+                    <div class="story-footer" style="padding-top:10px; font-size: 0.8rem; color: #aaa;">
+                        ${isCompleted ? 'Contract Complete' : `Available Turns: ${startTurn}-${endTurn}`}
+                    </div>
                 </div>
             `;
 
@@ -133,6 +174,17 @@ class Engine {
 
             this.storiesGrid.appendChild(card);
         });
+
+        // Trigger Finale checks
+        if (availableCount === 0) {
+            const finale = this.storiesData.find(s => s.id === 'finale');
+            if (finale) {
+                console.log("No new contracts available. Triggering Finale.");
+                this.startStory(finale);
+            } else {
+                this.showGameOver("No contracts remain. You drift in the Void until your supplies run out.\n\nRun Complete.", false);
+            }
+        }
     }
 
     startStory(story) {
@@ -191,6 +243,7 @@ class Engine {
     }
 
     handleInput() {
+        if (!this.currentStory) return; // Fix: Prevent error if story is null
         const scene = this.currentStory.scenes[this.currentSceneId];
 
         // If choices are already showing, ignore clicks on the text box area so we don't accidentally skip or glitch
@@ -226,19 +279,24 @@ class Engine {
             btn.addEventListener('click', (e) => {
                 e.stopPropagation(); // Prevent bubbling to storyContainer
 
+                // Resolve Outcome (Deterministic or Probabilistic)
+                const outcome = this.resolveChoice(choice);
+
                 // Process Effects
-                this.processEffects(choice);
+                this.processEffects(outcome);
 
                 // Add Score to RUN SCORE
-                if (choice.score) {
-                    this.runScore += choice.score; // Cumulative
+                if (outcome.score) {
+                    this.runScore += outcome.score; // Cumulative
                     this.updateScoreUI();
                 }
 
-                if (choice.type === 'ending') {
-                    this.handleEnding(choice);
-                } else if (choice.target) {
-                    this.loadScene(choice.target);
+                if (outcome.type === 'ending') {
+                    this.handleEnding(outcome);
+                } else if (outcome.target === 'story_select') {
+                    this.openStorySelection();
+                } else if (outcome.target) {
+                    this.loadScene(outcome.target);
                 }
             });
 
@@ -248,15 +306,37 @@ class Engine {
         this.choicesContainer.classList.remove('hidden');
     }
 
+    resolveChoice(choice) {
+        // If simple choice, return self
+        if (!choice.outcomes) return choice;
+
+        const roll = Math.random() * 100;
+        let cumulative = 0;
+
+        for (const outcome of choice.outcomes) {
+            cumulative += outcome.chance;
+            if (roll < cumulative) {
+                console.log(`RNG: Rolled ${roll.toFixed(2)} against ${cumulative}. Result:`, outcome);
+                return outcome;
+            }
+        }
+
+        // Fallback to last outcome if rounding errors
+        return choice.outcomes[choice.outcomes.length - 1];
+    }
+
     checkConditions(choice) {
         if (!choice.conditions) return true;
 
-        const { hasItem, missingItem, hasFlag, missingFlag } = choice.conditions;
+        const { hasItem, missingItem, hasFlag, missingFlag, minRunScore, maxRunScore } = choice.conditions;
 
         if (hasItem && !this.inventory.has(hasItem)) return false;
         if (missingItem && this.inventory.has(missingItem)) return false;
         if (hasFlag && !this.flags.has(hasFlag)) return false;
         if (missingFlag && this.flags.has(missingFlag)) return false;
+
+        if (minRunScore !== undefined && this.runScore < minRunScore) return false;
+        if (maxRunScore !== undefined && this.runScore > maxRunScore) return false;
 
         return true;
     }
@@ -328,10 +408,18 @@ class Engine {
             // Story Completed (Survival)
             this.completedStories.push(this.currentStory.id);
 
-            // Check if ALL stories completed
-            if (this.completedStories.length >= this.storiesData.length) {
-                // Victory!
-                this.showGameOver("You have conquered the Sea of Stories!", true);
+            // Increment Turn (if not intro)
+            if (this.currentStory.id !== 'intro') {
+                this.currentTurn++;
+            }
+
+            // Check if ALL stories completed (unlikely now with turn limits, but good safe guard)
+            // Or maybe check if NO stories are available next turn? 
+            // For now, infinite runs until death or no options.
+
+            // Victory Condition: Finale Completed
+            if (this.currentStory.id === 'finale') {
+                this.showGameOver(message, true);
             } else {
                 // Continue Run
                 this.showStoryComplete(message);
@@ -362,6 +450,7 @@ class Engine {
     }
 
     showGameOver(message, isVictory) {
+        this.isRunActive = false; // Ensure run is marked inactive
         localStorage.removeItem('cyoa_save_data'); // Clear save on end logic
         document.getElementById('gameplay-ui').classList.add('hidden');
         const endingScreen = document.getElementById('ending-screen');
@@ -405,6 +494,7 @@ class Engine {
             inventory: Array.from(this.inventory),
             flags: Array.from(this.flags),
             isRunActive: this.isRunActive,
+            currentTurn: this.currentTurn,
             currentStoryId: this.currentStory ? this.currentStory.id : null,
             currentSceneId: this.currentSceneId
         };
@@ -422,6 +512,7 @@ class Engine {
             this.inventory = new Set(state.inventory || []);
             this.flags = new Set(state.flags || []);
             this.isRunActive = state.isRunActive;
+            this.currentTurn = state.currentTurn || 1;
 
             this.renderInventory();
             this.updateScoreUI();

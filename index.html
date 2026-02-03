@@ -15,13 +15,27 @@
 
 <body>
     <div id="game-container">
+        <!-- Confirmation Modal -->
+        <div id="confirmation-modal" class="modal hidden">
+            <div class="modal-content">
+                <h3 class="modal-title">Start New Run?</h3>
+                <p>Current progress will be lost.</p>
+                <div class="modal-actions">
+                    <button id="confirm-yes-btn" class="btn"
+                        style="background: #e53935; border-color: #e53935;">Confirm</button>
+                    <button id="confirm-no-btn" class="back-btn" style="margin-top:0;">Cancel</button>
+                </div>
+            </div>
+        </div>
+
         <!-- Main Menu -->
         <div id="main-menu" class="screen active">
             <h1 class="game-title">Sea of Stories</h1>
             <!-- <button id="start-btn" class="btn">Start Journey</button> -->
-            <button id="continue-btn" class="btn hidden" style="background: #4caf50; border-color: #4caf50;">Resume
-                Run</button>
-            <button id="story-select-btn" class="btn">Select Story</button>
+            <button id="new-run-btn" class="btn">New Run</button>
+            <button id="continue-btn" class="btn hidden resume-btn">Resume Run</button>
+            <button id="story-select-btn" class="btn hidden">Select Story</button>
+            <!-- Hidden as integrated into New Run/Resume flow -->
             <button id="endings-btn" class="btn">Endings Gallery</button>
             <div id="high-score-display" class="high-score"></div>
         </div>
@@ -74,7 +88,17 @@
         </div>
     </div>
 
-    <script src="story-data.js"></script>
+    <!-- Data Modules -->
+    <script src="data/items.js"></script>
+    <script src="data/stories/intro.js"></script>
+    <script src="data/stories/haunted_manor.js"></script>
+    <script src="data/stories/neon_nights.js"></script>
+    <script src="data/stories/fantasy_lab.js"></script>
+    <script src="data/stories/scifi_mars.js"></script>
+    <script src="data/stories/wild_west.js"></script>
+    <script src="data/stories/noir_city.js"></script>
+    <script src="data/stories/finale.js"></script>
+
     <script src="engine.js"></script>
     <script src="main.js"></script>
 </body>
