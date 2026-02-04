@@ -1,7 +1,7 @@
 window.stories.push({
     id: "fantasy_lab",
     title: "Contract: The Crystal Labyrinth",
-    description: "Target: High Fantasy. Objective: Retrieve the Minotaur's Gem. \n(Available Turn 2-4)",
+    description: "Target: High Fantasy. Objective: Retrieve the Minotaur's Gem.",
     startTurn: 2,
     endTurn: 4,
     coverImage: "assets/images/backgrounds/lab/1.png",
@@ -48,7 +48,7 @@ window.stories.push({
             ],
             "image": "assets/images/backgrounds/lab/4.png",
             "choices": [
-                { "label": "Map the Path", "target": "beast_lair", "score": 10 },
+                { "label": "Map the Path", "target": "beast_lair", "score": 10, "effects": { "setFlag": "mapped_tower" } },
                 {
                     "label": "Stare into the shifting geometry (Risk)", "target": null, "outcomes": [
                         { "chance": 30, "target": "ending_madness", "message": "The maze entered your mind. You are lost." },
@@ -78,7 +78,35 @@ window.stories.push({
             "image": "assets/images/backgrounds/lab/6.png",
             "choices": [
                 { "label": "Run for the Sanctum", "target": "heart_of_maze" },
-                { "label": "Shatter its legs", "target": "heart_of_maze", "score": 10 }
+                {
+                    "label": "Shatter its legs [Combat]",
+                    "dangerLevel": 2,
+                    "targetWin": "beast_defeated",
+                    "targetLose": "beast_crushed",
+                    "targetDraw": "beast_crushed"
+                }
+            ]
+        },
+        "beast_defeated": {
+            "text": [
+                "With a surge of power, you strike the creature's core!",
+                "It shatters into a thousand harmless shards.",
+                "The path to the heart is clear."
+            ],
+            "image": "assets/images/backgrounds/lab/6.png",
+            "choices": [
+                { "label": "Enter Sanctum", "target": "heart_of_maze", "score": 50 }
+            ]
+        },
+        "beast_crushed": {
+            "text": [
+                "Your strike bounces off the crystal hide.",
+                "The creature retaliates with a massive blow.",
+                "You are broken."
+            ],
+            "image": "assets/images/backgrounds/lab/6.png",
+            "choices": [
+                { "label": "End", "type": "ending", "endingId": "lab_boom", "message": "KIA - Crushed by Elemental.", "isDeath": true }
             ]
         },
         "trap_room": {
@@ -102,7 +130,7 @@ window.stories.push({
                 { "label": "Grab Gem and Flee", "target": "escape", "score": 50 },
                 {
                     "label": "Channel the Gem's Power", "target": null, "outcomes": [
-                        { "chance": 50, "target": "escape", "score": 100, "message": "You mastered the maze! Incredible power obtained." },
+                        { "chance": 50, "target": "escape", "score": 100, "message": "You mastered the maze! Incredible power obtained.", "effects": { "setFlag": "stabilized_core" } },
                         { "chance": 50, "target": "ending_boom", "message": "Overwhelming energy. You were consumed." }
                     ]
                 }
@@ -138,5 +166,14 @@ window.stories.push({
         "lab_success": { "title": "Maze Walker", "image": "assets/images/backgrounds/lab/9.png" },
         "lab_madness": { "title": "Lost Soul", "image": "assets/images/backgrounds/lab/4.png" },
         "lab_boom": { "title": "Crystal Statue", "image": "assets/images/backgrounds/lab/8.png" }
-    }
+    },
+    bounties: [
+        { "label": "Decipher Glyphs", "flag": "knows_glyphs", "reward": 1 },
+        { "label": "Map the Tower", "flag": "mapped_tower", "reward": 1 },
+        { "label": "Stabilize Core", "flag": "stabilized_core", "reward": 2 }
+    ],
+    blessings: [
+        { "itemId": "hero_sigil", "cost": 3 },
+        { "itemId": "swift_potion", "cost": 10 } // High cost to show it's mostly unobtainable as a permanent item 
+    ]
 });

@@ -1,10 +1,10 @@
 window.stories.push({
     id: "haunted_manor",
     title: "Contract: Haunted Manor",
-    description: "Target: Gothic Horror. Objective: Anomaly Investigation. \n(Expires after Turn 1)",
+    description: "Target: Gothic Horror. Objective: Anomaly Investigation.",
     startTurn: 1,
     endTurn: 1,
-    coverImage: "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?q=80&w=1920&auto=format&fit=crop",
+    coverImage: "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?q=80&w=400&auto=format&fit=crop",
     scenes: {
         "start": {
             "text": [
@@ -12,7 +12,7 @@ window.stories.push({
                 "The natives believe this place is cursed. Sensors detect high energy readings inside.",
                 "Your mission starts now."
             ],
-            "image": "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?q=80&w=1920&auto=format&fit=crop",
+            "image": "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?q=80&w=400&auto=format&fit=crop",
             "choices": [
                 { "label": "Breach Front Doors", "target": "hallway", "score": 10 },
                 { "label": "Abort Mission", "target": "ending_coward", "score": 0 }
@@ -24,7 +24,7 @@ window.stories.push({
                 "Energy signature is coming from the Library to your left.",
                 "To your right, a Dining Hall. There's also a container in the corner."
             ],
-            "image": "https://images.unsplash.com/photo-1541662934-8c835263673c?q=80&w=1920&auto=format&fit=crop",
+            "image": "https://images.unsplash.com/photo-1541662934-8c835263673c?q=80&w=400&auto=format&fit=crop",
             "choices": [
                 { "label": "Access Library", "target": "library", "score": 5, "conditions": { "hasItem": "rusty_key" } },
                 {
@@ -43,7 +43,7 @@ window.stories.push({
                 "Locked. Physical tumbler mechanism.",
                 "You need a key."
             ],
-            "image": "https://images.unsplash.com/photo-1541662934-8c835263673c?q=80&w=1920&auto=format&fit=crop",
+            "image": "https://images.unsplash.com/photo-1541662934-8c835263673c?q=80&w=400&auto=format&fit=crop",
             "choices": [
                 { "label": "Back to Sector", "target": "hallway" }
             ]
@@ -53,9 +53,24 @@ window.stories.push({
                 "Searching container...",
                 "Item acquired: Rusty Key."
             ],
-            "image": "https://images.unsplash.com/photo-1541662934-8c835263673c?q=80&w=1920&auto=format&fit=crop",
+            "image": "https://images.unsplash.com/photo-1541662934-8c835263673c?q=80&w=400&auto=format&fit=crop",
             "choices": [
-                { "label": "Take Item", "target": "hallway", "effects": { "gainItem": "rusty_key" } }
+                { "label": "Take Item", "target": "hallway", "effects": { "gainItem": "rusty_key", "setFlag": "found_key" } },
+                {
+                    "label": "Reveal Hidden Compartment [Spectral Vision]",
+                    "target": "secret_stash",
+                    "conditions": { "hasBlessing": "spectral_vision" }
+                }
+            ]
+        },
+        "secret_stash": {
+            "text": [
+                "Your spectral sight reveals a false bottom in the cabinet.",
+                "Inside lies a stash of ancient coins."
+            ],
+            "image": "https://images.unsplash.com/photo-1541662934-8c835263673c?q=80&w=400&auto=format&fit=crop",
+            "choices": [
+                { "label": "Take Coins", "target": "hallway", "score": 50, "effects": { "setFlag": "found_secret" } }
             ]
         },
         "ending_coward": {
@@ -63,7 +78,7 @@ window.stories.push({
                 "Mission aborted. You retreat to the extraction point.",
                 "No pay for this one."
             ],
-            "image": "https://images.unsplash.com/photo-1496360812267-31721b0d2d34?q=80&w=1920&auto=format&fit=crop",
+            "image": "https://images.unsplash.com/photo-1496360812267-31721b0d2d34?q=80&w=400&auto=format&fit=crop",
             "choices": [
                 { "label": "Return to Void", "target": null, "type": "ending", "endingId": "coward", "message": "Mission Failed. Contract Voided.", "isDeath": false }
             ]
@@ -73,7 +88,7 @@ window.stories.push({
                 "Target located. The book is glowing with non-narrative energy.",
                 "This is the anomaly."
             ],
-            "image": "https://images.unsplash.com/photo-1507842217121-ca41d44958d5?q=80&w=1920&auto=format&fit=crop",
+            "image": "https://images.unsplash.com/photo-1507842217121-ca41d44958d5?q=80&w=400&auto=format&fit=crop",
             "choices": [
                 { "label": "Neutralize Anomaly", "target": null, "type": "ending", "endingId": "dimension", "message": "Anomaly contained. You are transported back to the Void with the data.", "score": 50, "isDeath": false }
             ]
@@ -83,12 +98,19 @@ window.stories.push({
                 "Local entity detected. Hostile.",
                 "It's moving fast."
             ],
-            "image": "https://images.unsplash.com/photo-1550993540-1e58129e96f6?q=80&w=1920&auto=format&fit=crop",
+            "image": "https://images.unsplash.com/photo-1550993540-1e58129e96f6?q=80&w=400&auto=format&fit=crop",
             "choices": [
                 { "label": "Retreat!", "target": "ending_coward", "score": -5 }
             ]
         }
     },
+    bounties: [
+        { "label": "Find Key", "flag": "found_key", "reward": 1 },
+        { "label": "Enter Library", "flag": "entered_library", "reward": 1 }
+    ],
+    blessings: [
+        { "itemId": "spectral_vision", "cost": 2 }
+    ],
     endings: {
         "coward": {
             "title": "Contract Voided",

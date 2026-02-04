@@ -28,6 +28,26 @@
             </div>
         </div>
 
+        <!-- Blessing / Reward Screen -->
+        <div id="blessing-screen" class="screen hidden">
+            <h1 class="game-title" style="font-size: 3rem;">World Stabilized</h1>
+            <p class="subtitle" id="blessing-message">The Creator is pleased.</p>
+
+            <div id="bounty-results" class="modal-content" style="width: 80%; max-width: 600px; margin-bottom: 20px;">
+                <h3>Objectives Achieved</h3>
+                <ul id="bounty-list" style="list-style: none; padding: 0; text-align: left;"></ul>
+                <div class="score-display" id="sp-display" style="margin-top: 10px; color: #ffd700;">Story Points: 0
+                </div>
+            </div>
+
+            <h2 style="margin-bottom: 20px;">Choose a Blessing</h2>
+            <div id="blessings-grid" class="horizontal-scroll-container">
+                <!-- Blessing Cards Injected Here -->
+            </div>
+
+            <button id="leave-world-btn" class="btn" style="margin-top: 30px;">Depart World</button>
+        </div>
+
         <!-- Main Menu -->
         <div id="main-menu" class="screen active">
             <h1 class="game-title">Sea of Stories</h1>
@@ -60,13 +80,25 @@
 
         <!-- Gameplay UI -->
         <div id="gameplay-ui" class="screen hidden">
-            <!-- Inventory Panel -->
-            <div id="inventory-display" class="inventory-panel hidden">
-                <span class="inv-title">Inventory:</span>
-                <div id="inventory-items"></div>
-            </div>
             <div id="score-hud" class="hud">Score: <span id="current-score-display">0</span></div>
             <div id="story-container">
+                <!-- Status Area (Pinned above text) -->
+                <div id="status-area">
+                    <div id="inventory-display" class="status-panel hidden">
+                        <span class="status-label">Inventory:</span>
+                        <div id="inventory-items" class="status-items"></div>
+                    </div>
+                    <div id="blessings-display" class="status-panel hidden">
+                        <span class="status-label">Blessings:</span>
+                        <div id="blessings-items" class="status-items"></div>
+                    </div>
+                    <div id="objectives-display" class="status-panel hidden"
+                        style="border-color: rgba(76, 175, 80, 0.3);">
+                        <span class="status-label">Objectives:</span>
+                        <div id="objectives-items" class="status-items"></div>
+                    </div>
+                </div>
+
                 <div id="dialogue-box">
                     <div id="story-text"></div>
                     <div id="continue-indicator" class="hidden">▼</div>
@@ -91,6 +123,8 @@
     <!-- Data Modules -->
     <script src="data/items.js"></script>
     <script src="data/stories/intro.js"></script>
+    <script src="data/stories/void_haze.js"></script>
+    <script src="data/stories/sailing_encounters.js"></script>
     <script src="data/stories/haunted_manor.js"></script>
     <script src="data/stories/neon_nights.js"></script>
     <script src="data/stories/fantasy_lab.js"></script>
@@ -99,6 +133,10 @@
     <script src="data/stories/noir_city.js"></script>
     <script src="data/stories/finale.js"></script>
 
+    <!-- Engine Components -->
+    <script src="js/engine/GameState.js"></script>
+    <script src="js/engine/UIManager.js"></script>
+    <script src="js/engine/LogicCore.js"></script>
     <script src="engine.js"></script>
     <script src="main.js"></script>
 </body>

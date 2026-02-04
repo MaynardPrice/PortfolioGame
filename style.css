@@ -288,35 +288,66 @@ body {
 
 /* Endings Gallery */
 #endings-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    display: flex;
+    flex-direction: column;
     gap: 2rem;
     width: 90%;
-    max-width: 800px;
+    max-width: 900px;
     margin-top: 2rem;
     padding: 1rem;
     overflow-y: auto;
-    max-height: 70vh;
+    max-height: 75vh;
+}
+
+.ending-section {
+    width: 100%;
+}
+
+.ending-section-title {
+    color: #fff;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    padding-bottom: 0.5rem;
+    margin-bottom: 1rem;
+    font-size: 1.1rem;
+    text-align: left;
+}
+
+.ending-row-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.5rem;
+    justify-content: flex-start;
 }
 
 .ending-card {
-    background: rgba(255, 255, 255, 0.1);
-    border-radius: 10px;
+    width: 180px;
+    background: rgba(255, 255, 255, 0.05);
+    border-radius: 12px;
     overflow: hidden;
-    text-align: center;
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    transition: transform 0.2s;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    transition: transform 0.2s, border-color 0.2s;
+    flex-shrink: 0;
 }
 
 .ending-card:hover {
-    transform: scale(1.05);
+    transform: translateY(-5px);
+    border-color: var(--primary-color);
 }
 
 .ending-thumb {
     width: 100%;
-    height: 100px;
+    height: 110px;
     object-fit: cover;
-    background: #000;
+    background: #111;
+    display: block;
+}
+
+.ending-thumb.placeholder {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 2rem;
+    background: #1a1a1a;
 }
 
 /* Locked State */
@@ -334,8 +365,11 @@ body {
 
 .ending-title {
     padding: 0.5rem;
-    font-size: 0.9rem;
+    font-size: 0.8rem;
     font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 /* Story Selection */
@@ -361,6 +395,7 @@ body {
     text-align: left;
     display: flex;
     flex-direction: column;
+    position: relative;
 }
 
 .story-card:hover {
@@ -392,49 +427,84 @@ body {
     line-height: 1.4;
 }
 
-/* Inventory Panel */
-.inventory-panel {
-    position: absolute;
-    top: 20px;
-    right: 20px;
-    background: rgba(0, 0, 0, 0.7);
-    padding: 10px 20px;
-    border-radius: 10px;
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    z-index: 100;
+/* Status Area (Pinned above text) */
+#status-area {
     display: flex;
     flex-direction: column;
-    gap: 5px;
-    min-width: 150px;
-    backdrop-filter: blur(5px);
+    gap: 8px;
+    margin-bottom: 10px;
+    width: 100%;
 }
 
-.inv-title {
-    font-size: 0.8rem;
-    color: #aaa;
+.status-panel {
+    background: rgba(0, 0, 0, 0.6);
+    padding: 8px 15px;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    backdrop-filter: blur(8px);
+    animation: slideInUp 0.4s ease-out;
+}
+
+.status-label {
+    font-size: 0.7rem;
+    color: #888;
     text-transform: uppercase;
     letter-spacing: 1px;
+    font-weight: 700;
+    min-width: 80px;
 }
 
-#inventory-items {
+.status-items {
     display: flex;
     flex-wrap: wrap;
-    gap: 10px;
+    gap: 8px;
 }
 
 .inv-item {
     display: flex;
     align-items: center;
     gap: 5px;
-    background: rgba(255, 255, 255, 0.1);
-    padding: 5px 10px;
-    border-radius: 5px;
-    font-size: 0.9rem;
-    animation: fadeIn 0.3s ease;
+    background: rgba(255, 255, 255, 0.08);
+    padding: 3px 8px;
+    border-radius: 4px;
+    font-size: 0.85rem;
+    border: 1px solid rgba(255, 255, 255, 0.05);
 }
 
 .inv-icon {
-    font-size: 1.2rem;
+    font-size: 1rem;
+}
+
+#blessings-display .inv-item {
+    border-color: rgba(255, 215, 0, 0.3);
+    background: rgba(255, 215, 0, 0.05);
+}
+
+#objectives-display .inv-item {
+    border-color: rgba(76, 175, 80, 0.3);
+    background: rgba(76, 175, 80, 0.05);
+    color: #4caf50;
+}
+
+#objectives-display .inv-item.pending {
+    opacity: 0.6;
+    color: #aaa;
+    border-color: rgba(255, 255, 255, 0.1);
+}
+
+@keyframes slideInUp {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
 }
 
 /* Mobile Adjustments */
@@ -454,4 +524,62 @@ body {
         margin: 0 1rem;
         margin-bottom: 1rem;
     }
+}
+
+/* Blessing Screen */
+.bounty-item {
+    background: rgba(255, 255, 255, 0.05);
+    padding: 10px;
+    margin: 5px 0;
+    border-radius: 5px;
+    display: flex;
+    justify-content: space-between;
+}
+
+.bounty-item.completed {
+    border-left: 3px solid #4caf50;
+    background: rgba(76, 175, 80, 0.1);
+}
+
+.blessing-card {
+    background: rgba(20, 20, 40, 0.9);
+    border: 1px solid #ffd700;
+    border-radius: 10px;
+    padding: 20px;
+    width: 200px;
+    text-align: center;
+    cursor: pointer;
+    transition: transform 0.2s;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+}
+
+.blessing-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 0 15px rgba(255, 215, 0, 0.3);
+}
+
+.blessing-icon {
+    font-size: 3rem;
+}
+
+.blessing-cost {
+    background: #ffd700;
+    color: #000;
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-weight: bold;
+    font-size: 0.9rem;
+}
+
+.horizontal-scroll-container {
+    display: flex;
+    gap: 20px;
+    overflow-x: auto;
+    padding: 20px;
+    width: 100%;
+    justify-content: center;
+    flex-wrap: wrap;
 }

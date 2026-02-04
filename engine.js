@@ -3,589 +3,343 @@ class Engine {
         this.storiesData = storiesData;
         this.itemsData = itemsData || {};
         this.introStoryData = introStoryData;
+
+        // Components
+        this.state = new GameState(this);
+        this.ui = new UIManager(this);
+        this.logic = new LogicCore(this);
+
         this.currentStory = null;
         this.currentSceneId = null;
         this.currentLineIndex = 0;
+        this.currentSP = 0;
 
-        // Run State
-        this.runScore = 0;
-        this.completedStories = []; // Array of story IDs
-        this.inventory = new Set();
-        this.flags = new Set();
-        this.flags = new Set();
-        this.isRunActive = false;
-        this.currentTurn = 1;
+        this.initEventListeners();
+        this.ui.updateHighScoreUI(this.state.highScore, this.state.bestTime);
+    }
 
-        this.highScore = parseInt(localStorage.getItem('cyoa_high_score')) || 0;
+    initEventListeners() {
+        this.ui.gameplayUI.addEventListener('click', () => this.handleInput());
 
-        // Load discovered endings (stored as array of IDs)
-        this.discoveredEndings = JSON.parse(localStorage.getItem('cyoa_discovered_endings')) || [];
+        document.getElementById('leave-world-btn').addEventListener('click', () => this.cleanupRun());
 
-        // DOM Elements
-        this.backgroundLayer = document.getElementById('background-layer');
-        this.storyText = document.getElementById('story-text');
-        this.dialogueBox = document.getElementById('dialogue-box');
-        this.continueIndicator = document.getElementById('continue-indicator');
-        this.choicesContainer = document.getElementById('choices-container');
-        this.storyContainer = document.getElementById('story-container');
-        this.gameplayUI = document.getElementById('gameplay-ui');
+        // Gallery
+        const endingsBtn = document.getElementById('endings-btn');
+        if (endingsBtn) endingsBtn.onclick = () => this.openEndingsGallery();
 
-        // Inventory Elements
-        this.inventoryDisplay = document.getElementById('inventory-display');
-        this.inventoryItems = document.getElementById('inventory-items');
+        const closeEndingsBtn = document.getElementById('close-endings-btn');
+        if (closeEndingsBtn) closeEndingsBtn.onclick = () => {
+            this.ui.endingsScreen.classList.add('hidden');
+            this.ui.mainMenu.classList.remove('hidden');
+        };
 
-        // Score Elements
-        this.highScoreDisplay = document.getElementById('high-score-display');
-        this.currentScoreDisplay = document.getElementById('current-score-display');
-        this.finalScoreDisplay = document.getElementById('final-score-display');
+        // Selection
+        const storySelectBtn = document.getElementById('story-select-btn');
+        if (storySelectBtn) storySelectBtn.onclick = () => this.openStorySelection();
 
-        // Endings Gallery Elements
-        this.endingsScreen = document.getElementById('endings-screen');
-        this.endingsGrid = document.getElementById('endings-grid');
-        this.endingsBtn = document.getElementById('endings-btn');
-        this.closeEndingsBtn = document.getElementById('close-endings-btn');
-
-        // Story Selection Elements
-        this.storySelectionScreen = document.getElementById('story-selection-screen');
-        this.storiesGrid = document.getElementById('stories-grid');
-        this.storySelectBtn = document.getElementById('story-select-btn');
-        this.closeStorySelectBtn = document.getElementById('close-story-select-btn');
-
-        // Bind input handler
-        this.gameplayUI.addEventListener('click', () => this.handleInput());
-
-        // Bind Gallery Handlers
-        if (this.endingsBtn) {
-            this.endingsBtn.addEventListener('click', () => this.openEndingsGallery());
-        }
-        if (this.closeEndingsBtn) {
-            this.closeEndingsBtn.addEventListener('click', () => {
-                this.endingsScreen.classList.add('hidden');
-                document.getElementById('main-menu').classList.remove('hidden');
-            });
-        }
-
-        // Bind Story Selection Handlers
-        if (this.storySelectBtn) {
-            this.storySelectBtn.addEventListener('click', () => this.openStorySelection());
-        }
-        if (this.closeStorySelectBtn) {
-            this.closeStorySelectBtn.addEventListener('click', () => {
-                this.storySelectionScreen.classList.add('hidden');
-                document.getElementById('main-menu').classList.remove('hidden');
-            });
-        }
-
-        // Init UI
-        this.updateHighScoreUI();
+        const closeStorySelectBtn = document.getElementById('close-story-select-btn');
+        if (closeStorySelectBtn) closeStorySelectBtn.onclick = () => {
+            this.ui.storySelectionScreen.classList.add('hidden');
+            this.ui.mainMenu.classList.remove('hidden');
+        };
     }
 
     startNewRun() {
         localStorage.removeItem('cyoa_save_data');
-        this.runScore = 0;
-        this.completedStories = [];
-        this.inventory = new Set();
-        this.flags = new Set();
-        this.isRunActive = true;
-        this.currentTurn = 1;
+        this.state.reset();
+        this.state.isRunActive = true;
+        this.state.startTime = Date.now(); // Start the clock
 
-        // Start Intro Story
         if (this.introStoryData) {
-            this.currentStory = this.introStoryData;
-            document.getElementById('main-menu').classList.add('hidden');
-            this.storySelectionScreen.classList.add('hidden');
-            document.getElementById('gameplay-ui').classList.remove('hidden');
-            this.start();
+            this.startStory(this.introStoryData);
         } else {
-            this.openStorySelection(true); // Don't save empty state immediately
-            this.renderInventory();
+            this.openStorySelection(true);
         }
     }
 
     openStorySelection(skipSave = false) {
         this.currentStory = null;
-        if (!skipSave) {
-            this.saveGame(); // Auto-save at selection
-        }
-        document.getElementById('gameplay-ui').classList.add('hidden'); // Fix: Hide gameplay UI
-        document.getElementById('main-menu').classList.add('hidden');
-        this.storySelectionScreen.classList.remove('hidden');
-        this.renderStoriesGrid();
-    }
 
-    renderStoriesGrid() {
-        this.storiesGrid.innerHTML = '';
-
-        // Add Run Status Header
-        const statusHeader = document.createElement('div');
-        statusHeader.style.gridColumn = '1 / -1';
-        statusHeader.style.color = '#fff';
-        statusHeader.style.marginBottom = '1rem';
-        statusHeader.innerText = `Current Run Score: ${this.runScore} | Current Turn: ${this.currentTurn} | Missions Completed: ${this.completedStories.length}`;
-        this.storiesGrid.appendChild(statusHeader);
-
-        let availableCount = 0;
-
-        this.storiesData.forEach(story => {
-            // Hide stories marked as hidden (e.g., Finale)
-            if (story.isHidden) return;
-
-            const isCompleted = this.completedStories.includes(story.id);
-            const startTurn = story.startTurn || 1;
-            const endTurn = story.endTurn || 999;
-            const isAvailable = this.currentTurn >= startTurn && this.currentTurn <= endTurn;
-
-            // Logic:
-            // - If Completed: Show it (Visual history), but it doesn't count as "Available" for the game loop.
-            // - If Expired (Not Completed & Not Available): Hide it.
-
-            if (isCompleted) {
-                // Show but don't count as new
-            } else if (!isAvailable) {
-                return;
-            } else {
-                availableCount++;
-            }
-
-            const card = document.createElement('div');
-            card.classList.add('story-card');
-            if (isCompleted) {
-                card.classList.add('completed');
-                card.style.opacity = '0.5';
-                card.style.pointerEvents = 'none';
-            }
-
-            card.innerHTML = `
-                <img src="${story.coverImage}" class="story-cover">
-                <div class="story-content">
-                    <div class="story-title">${story.title} ${isCompleted ? '✅' : ''}</div>
-                    <div class="story-desc">${story.description}</div>
-                    <div class="story-footer" style="padding-top:10px; font-size: 0.8rem; color: #aaa;">
-                        ${isCompleted ? 'Contract Complete' : `Available Turns: ${startTurn}-${endTurn}`}
-                    </div>
-                </div>
-            `;
-
-            if (!isCompleted) {
-                card.addEventListener('click', () => {
-                    this.startStory(story);
-                });
-            }
-
-            this.storiesGrid.appendChild(card);
-        });
-
-        // Trigger Finale checks
-        if (availableCount === 0) {
+        // 10 Turn Hard Limit - Forces Finale on Turn 11
+        if (this.state.currentTurn > 10) {
             const finale = this.storiesData.find(s => s.id === 'finale');
             if (finale) {
-                console.log("No new contracts available. Triggering Finale.");
                 this.startStory(finale);
-            } else {
-                this.showGameOver("No contracts remain. You drift in the Void until your supplies run out.\n\nRun Complete.", false);
+                return;
             }
         }
+
+        if (!skipSave) this.state.saveGame();
+
+        this.ui.hideAllScreens();
+        this.ui.storySelectionScreen.classList.remove('hidden');
+
+        // Filter out completed and failed stories
+        const unattempted = this.storiesData.filter(s =>
+            !s.isHidden &&
+            !this.state.completedStories.includes(s.id) &&
+            !this.state.failedStories.includes(s.id)
+        );
+
+        // Shuffle and pick 3
+        const shuffled = [...unattempted].sort(() => 0.5 - Math.random());
+        const selection = shuffled.slice(0, 3);
+
+        this.ui.renderStoriesGrid(
+            selection,
+            this.state.completedStories,
+            this.state.failedStories,
+            this.state.currentTurn,
+            this.state.runScore,
+            this.state.combatPower, // Added CP
+            (s) => this.startStory(s),
+            () => this.startSailing()
+        );
+
+        // Live Timer Loop & Immediate Update
+        if (this.timerInterval) clearInterval(this.timerInterval);
+
+        const updateTimer = () => {
+            const timerEl = document.getElementById('live-timer');
+            if (timerEl && this.state.startTime) {
+                const elapsed = Date.now() - this.state.startTime;
+                timerEl.innerText = this.ui.formatTime(elapsed);
+            } else if (!this.state.startTime) {
+                clearInterval(this.timerInterval);
+            }
+        };
+
+        updateTimer();
+        this.timerInterval = setInterval(updateTimer, 1000);
+    }
+
+    startSailing() {
+        this.state.currentTurn++;
+        this.currentStory = window.sailingEncounters;
+        this.ui.hideAllScreens();
+        this.ui.gameplayUI.classList.remove('hidden');
+
+        this.ui.updateScoreUI(this.state.runScore);
+        this.ui.renderInventory(this.state.inventory, this.itemsData, this.state.isRunActive);
+        this.loadScene('calm_waters');
     }
 
     startStory(story) {
+        if (this.timerInterval) clearInterval(this.timerInterval);
         this.currentStory = story;
-        this.storySelectionScreen.classList.add('hidden');
-        document.getElementById('gameplay-ui').classList.remove('hidden');
-        this.start();
-    }
+        this.ui.hideAllScreens();
+        this.ui.gameplayUI.classList.remove('hidden');
 
-    start() {
-        console.log("Engine started");
-        // Don't reset runScore here, just UI
-        this.updateScoreUI();
-        this.renderInventory();
-        this.loadScene('start');
+        this.ui.updateScoreUI(this.state.runScore);
+        this.ui.renderInventory(this.state.inventory, this.itemsData, this.state.isRunActive);
+        this.ui.renderObjectives(story.bounties, this.state.flags);
+
+        // Narrative reminder of objectives at the start
+        if (story.bounties && story.bounties.length > 0 && story.scenes.start) {
+            const reminder = "MISSION PARAMETERS:\n" + story.bounties.map(b => " - " + b.label).join("\n");
+            // We use a temporary copy of the text to not mutate the original data permanently across runs
+            this.currentSceneId = 'start';
+            const originalText = story.scenes.start.text;
+            this.loadScene('start');
+            this.ui.storyText.innerText = reminder + "\n\n---\n\n" + this.ui.storyText.innerText;
+        } else {
+            this.loadScene('start');
+        }
     }
 
     loadScene(sceneId) {
         if (!this.currentStory) return;
-
         const scene = this.currentStory.scenes[sceneId];
-        if (!scene) {
-            console.error(`Scene ${sceneId} not found!`);
-            return;
-        }
+        if (!scene) return console.error(`Scene ${sceneId} missing`);
 
         this.currentSceneId = sceneId;
-        this.saveGame(); // Auto-save on scene load
+        this.state.saveGame();
         this.currentLineIndex = 0;
 
-        // Update Background (if provided)
         if (scene.image) {
-            this.backgroundLayer.style.backgroundImage = `url('${scene.image}')`;
+            this.ui.backgroundLayer.style.backgroundImage = `url('${scene.image}')`;
         }
 
-        // Reset UI
-        this.choicesContainer.classList.add('hidden');
-        this.choicesContainer.innerHTML = ''; // Clear old choices
-        this.dialogueBox.classList.remove('hidden'); // Ensure box is visible
-
+        this.ui.choicesContainer.classList.add('hidden');
+        this.ui.dialogueBox.classList.remove('hidden');
         this.renderCurrentLine();
     }
 
     renderCurrentLine() {
         const scene = this.currentStory.scenes[this.currentSceneId];
         const line = scene.text[this.currentLineIndex];
-
-        this.storyText.innerText = line;
-
-        // Show "Continue" indicator if there are more lines
-        if (this.currentLineIndex < scene.text.length - 1) {
-            this.continueIndicator.classList.remove('hidden');
-        } else {
-            this.continueIndicator.classList.add('hidden');
-        }
+        const hasMore = this.currentLineIndex < scene.text.length - 1;
+        this.ui.renderCurrentLine(line, hasMore);
     }
 
     handleInput() {
-        if (!this.currentStory) return; // Fix: Prevent error if story is null
+        if (!this.currentStory) return;
+        if (!this.ui.choicesContainer.classList.contains('hidden')) return;
+
         const scene = this.currentStory.scenes[this.currentSceneId];
-
-        // If choices are already showing, ignore clicks on the text box area so we don't accidentally skip or glitch
-        if (!this.choicesContainer.classList.contains('hidden')) {
-            return;
-        }
-
-        // Advance Text
         if (this.currentLineIndex < scene.text.length - 1) {
             this.currentLineIndex++;
             this.renderCurrentLine();
         } else {
-            // End of text for this scene, show choices
             this.showChoices();
         }
     }
 
     showChoices() {
         const scene = this.currentStory.scenes[this.currentSceneId];
+        this.ui.showChoices(
+            scene.choices,
+            this.state.combatPower,
+            (c) => this.logic.checkConditions(c, this.state.inventory, this.state.flags, this.state.runScore, this.state.combatPower),
+            (c) => this.handleChoice(c)
+        );
+    }
 
-        this.choicesContainer.innerHTML = ''; // Clear previous
+    handleChoice(choice) {
+        const outcome = this.logic.resolveChoice(choice);
 
-        scene.choices.forEach(choice => {
-            // Check Conditions
-            if (!this.checkConditions(choice)) {
-                return; // Skip this choice if conditions aren't met
+        this.logic.processEffects(outcome, this.state.inventory, this.state.flags, () => {
+            this.ui.renderInventory(this.state.inventory, this.itemsData, this.state.isRunActive);
+            if (this.currentStory && this.currentStory.bounties) {
+                this.ui.renderObjectives(this.currentStory.bounties, this.state.flags);
             }
-
-            const btn = document.createElement('button');
-            btn.classList.add('choice-btn', 'btn');
-            btn.innerText = choice.label;
-
-            btn.addEventListener('click', (e) => {
-                e.stopPropagation(); // Prevent bubbling to storyContainer
-
-                // Resolve Outcome (Deterministic or Probabilistic)
-                const outcome = this.resolveChoice(choice);
-
-                // Process Effects
-                this.processEffects(outcome);
-
-                // Add Score to RUN SCORE
-                if (outcome.score) {
-                    this.runScore += outcome.score; // Cumulative
-                    this.updateScoreUI();
-                }
-
-                if (outcome.type === 'ending') {
-                    this.handleEnding(outcome);
-                } else if (outcome.target === 'story_select') {
-                    this.openStorySelection();
-                } else if (outcome.target) {
-                    this.loadScene(outcome.target);
-                }
-            });
-
-            this.choicesContainer.appendChild(btn);
         });
 
-        this.choicesContainer.classList.remove('hidden');
-    }
-
-    resolveChoice(choice) {
-        // If simple choice, return self
-        if (!choice.outcomes) return choice;
-
-        const roll = Math.random() * 100;
-        let cumulative = 0;
-
-        for (const outcome of choice.outcomes) {
-            cumulative += outcome.chance;
-            if (roll < cumulative) {
-                console.log(`RNG: Rolled ${roll.toFixed(2)} against ${cumulative}. Result:`, outcome);
-                return outcome;
-            }
+        if (outcome.score) {
+            this.state.runScore += outcome.score;
+            this.ui.updateScoreUI(this.state.runScore);
         }
 
-        // Fallback to last outcome if rounding errors
-        return choice.outcomes[choice.outcomes.length - 1];
-    }
-
-    checkConditions(choice) {
-        if (!choice.conditions) return true;
-
-        const { hasItem, missingItem, hasFlag, missingFlag, minRunScore, maxRunScore } = choice.conditions;
-
-        if (hasItem && !this.inventory.has(hasItem)) return false;
-        if (missingItem && this.inventory.has(missingItem)) return false;
-        if (hasFlag && !this.flags.has(hasFlag)) return false;
-        if (missingFlag && this.flags.has(missingFlag)) return false;
-
-        if (minRunScore !== undefined && this.runScore < minRunScore) return false;
-        if (maxRunScore !== undefined && this.runScore > maxRunScore) return false;
-
-        return true;
-    }
-
-    processEffects(choice) {
-        if (!choice.effects) return;
-
-        const { gainItem, loseItem, setFlag } = choice.effects;
-
-        if (gainItem) {
-            this.inventory.add(gainItem);
-            this.renderInventory();
-        }
-        if (loseItem) {
-            this.inventory.delete(loseItem);
-            this.renderInventory();
-        }
-        if (setFlag) {
-            this.flags.add(setFlag);
-        }
-    }
-
-    renderInventory() {
-        if (!this.inventoryDisplay || !this.inventoryItems) return;
-
-        // Only show if we are in game
-        if (this.inventory.size > 0 && this.isRunActive) {
-            this.inventoryDisplay.classList.remove('hidden');
+        if (outcome.type === 'ending') {
+            this.handleEnding(outcome);
         } else {
-            this.inventoryDisplay.classList.add('hidden');
-            return;
-        }
-
-        this.inventoryItems.innerHTML = '';
-
-        this.inventory.forEach(itemId => {
-            const itemMeta = this.itemsData[itemId];
-            const label = itemMeta ? itemMeta.label : itemId;
-            const icon = itemMeta ? itemMeta.icon : '📦';
-
-            const el = document.createElement('div');
-            el.classList.add('inv-item');
-            el.innerHTML = `<span class="inv-icon">${icon}</span> ${label}`;
-            this.inventoryItems.appendChild(el);
-        });
-    }
-
-    updateScoreUI() {
-        if (this.currentScoreDisplay) {
-            this.currentScoreDisplay.innerText = this.runScore;
+            let target = this.logic.calculateCombatTarget(outcome, this.state.combatPower);
+            if (target === 'story_select') this.openStorySelection();
+            else if (target) this.loadScene(target);
         }
     }
 
-    handleEnding(choice) {
-        const isDeath = choice.isDeath;
-        const endingId = choice.endingId;
-        const message = choice.message;
+    handleEnding(outcome) {
+        this.state.unlockEnding(outcome.endingId);
 
-        // Unlock ending
-        if (endingId && !this.discoveredEndings.includes(endingId)) {
-            this.discoveredEndings.push(endingId);
-            localStorage.setItem('cyoa_discovered_endings', JSON.stringify(this.discoveredEndings));
-        }
-
-        if (isDeath) {
-            // Run Failed
-            this.showGameOver(message, false);
-        } else {
-            // Story Completed (Survival)
-            this.completedStories.push(this.currentStory.id);
-
-            // Increment Turn (if not intro)
-            if (this.currentStory.id !== 'intro') {
-                this.currentTurn++;
+        if (outcome.isDeath) {
+            // Track failure - story is lost for this run
+            if (this.currentStory.id !== 'intro' && this.currentStory.id !== 'void_haze' && this.currentStory.id !== 'sailing_encounters') {
+                this.state.failedStories.push(this.currentStory.id);
             }
 
-            // Check if ALL stories completed (unlikely now with turn limits, but good safe guard)
-            // Or maybe check if NO stories are available next turn? 
-            // For now, infinite runs until death or no options.
+            // Death Penalty: Go to Void Haze, Skip Shop, Penalize Turns
+            this.state.currentTurn += 2; // Penalty for reconstituting
+            this.currentStory = window.voidHazeStory;
+            this.loadScene('start');
+        } else {
+            this.state.completedStories.push(this.currentStory.id);
+            if (this.currentStory.id !== 'intro') this.state.currentTurn++;
 
-            // Victory Condition: Finale Completed
             if (this.currentStory.id === 'finale') {
-                this.showGameOver(message, true);
+                // RUN COMPLETE: Stop clock and check best time
+                if (this.state.startTime) {
+                    const runTime = Date.now() - this.state.startTime;
+                    const isNewBest = this.state.updateBestTime(runTime);
+                    outcome.message += `\n\nRun Time: ${this.ui.formatTime(runTime)}` + (isNewBest ? " (NEW BEST!)" : "");
+                }
+                this.showGameOver(outcome.message, true);
+            } else if (this.currentStory.id === 'intro') {
+                this.openStorySelection();
             } else {
-                // Continue Run
-                this.showStoryComplete(message);
+                this.currentSP = this.ui.showBlessingScreen(
+                    this.currentStory,
+                    this.state.flags,
+                    0,
+                    this.state.combatPower,
+                    this.state.maxBlessings,
+                    this.state.inventory,
+                    (id, cost, el) => this.buyBlessing(id, cost, el)
+                );
             }
         }
     }
 
-    showStoryComplete(message) {
-        // Re-use Ending Screen but change button to "Next Story"
-        document.getElementById('gameplay-ui').classList.add('hidden');
-        const endingScreen = document.getElementById('ending-screen');
-        const endingTitle = document.getElementById('ending-title');
-        const endingMessage = document.getElementById('ending-message');
-        const restartBtn = document.getElementById('restart-btn');
+    buyBlessing(itemId, cost, cardElement) {
+        if (this.state.hasBoughtBlessingThisWorld) return alert("One blessing per world.");
 
-        endingTitle.innerText = "Chapter Complete";
-        endingMessage.innerText = message + "\n\nYour journey continues...";
-        this.finalScoreDisplay.innerText = `Current Run Score: ${this.runScore}`;
+        let powerupCount = 0;
+        this.state.inventory.forEach(id => {
+            if (window.items[id] && window.items[id].type === 'powerup') powerupCount++;
+        });
+        if (powerupCount >= this.state.maxBlessings) return alert("Max blessings reached.");
 
-        restartBtn.innerText = "Next Chapter";
+        if (this.currentSP >= cost) {
+            this.currentSP -= cost;
+            this.state.inventory.add(itemId);
+            this.state.combatPower++;
 
-        endingScreen.classList.remove('hidden');
+            const def = window.items[itemId];
+            if (def && def.bonusPower) this.state.combatPower += def.bonusPower;
 
-        restartBtn.onclick = () => {
-            endingScreen.classList.add('hidden');
-            this.openStorySelection();
-        };
+            this.state.hasBoughtBlessingThisWorld = true;
+            this.ui.updateSPDisplay(this.currentSP);
+            this.ui.updateCPDisplay(this.state.combatPower, this.state.maxBlessings);
+
+            cardElement.style.borderColor = "#4caf50";
+            cardElement.innerHTML += `<div style="color:#4caf50; font-weight:bold;">ACQUIRED</div>`;
+            cardElement.onclick = null;
+        } else {
+            cardElement.style.animation = "shake 0.5s";
+            setTimeout(() => cardElement.style.animation = "", 500);
+        }
+    }
+
+    cleanupRun() {
+        const kept = new Set();
+        this.state.inventory.forEach(id => {
+            if (window.items[id] && window.items[id].type === 'powerup') kept.add(id);
+        });
+        this.state.inventory = kept;
+        this.state.flags.clear();
+        this.state.hasBoughtBlessingThisWorld = false;
+
+        this.openStorySelection();
     }
 
     showGameOver(message, isVictory) {
-        this.isRunActive = false; // Ensure run is marked inactive
-        localStorage.removeItem('cyoa_save_data'); // Clear save on end logic
-        document.getElementById('gameplay-ui').classList.add('hidden');
-        const endingScreen = document.getElementById('ending-screen');
-        const endingTitle = document.getElementById('ending-title');
-        const endingMessage = document.getElementById('ending-message');
-        const restartBtn = document.getElementById('restart-btn');
+        this.state.isRunActive = false;
+        localStorage.removeItem('cyoa_save_data');
 
-        endingTitle.innerText = isVictory ? "Victory!" : "Game Over";
-        endingMessage.innerText = message;
+        const isNewHigh = this.state.updateHighScore(this.state.runScore);
+        if (isNewHigh) this.ui.updateHighScoreUI(this.state.highScore);
 
-        // Handle High Score
-        if (this.runScore > this.highScore) {
-            this.highScore = this.runScore;
-            localStorage.setItem('cyoa_high_score', this.highScore);
-            this.updateHighScoreUI();
-            this.finalScoreDisplay.innerText = `New High Score: ${this.runScore}!`;
-        } else {
-            this.finalScoreDisplay.innerText = `Final Score: ${this.runScore}`;
-        }
-
-        restartBtn.innerText = "Return to Menu";
-        endingScreen.classList.remove('hidden');
-
-        // Clean up old listeners to avoid duplicates if possible, or just overwrite onclick
-        restartBtn.onclick = () => {
-            location.reload(); // Reload to reset state cleanly
-        };
-    }
-
-    // Save System
-    hasSave() {
-        return !!localStorage.getItem('cyoa_save_data');
-    }
-
-    saveGame() {
-        if (!this.isRunActive) return; // Don't save if run ended
-
-        const state = {
-            runScore: this.runScore,
-            completedStories: this.completedStories,
-            inventory: Array.from(this.inventory),
-            flags: Array.from(this.flags),
-            isRunActive: this.isRunActive,
-            currentTurn: this.currentTurn,
-            currentStoryId: this.currentStory ? this.currentStory.id : null,
-            currentSceneId: this.currentSceneId
-        };
-        localStorage.setItem('cyoa_save_data', JSON.stringify(state));
-    }
-
-    loadGame() {
-        const json = localStorage.getItem('cyoa_save_data');
-        if (!json) return;
-
-        try {
-            const state = JSON.parse(json);
-            this.runScore = state.runScore || 0;
-            this.completedStories = state.completedStories || [];
-            this.inventory = new Set(state.inventory || []);
-            this.flags = new Set(state.flags || []);
-            this.isRunActive = state.isRunActive;
-            this.currentTurn = state.currentTurn || 1;
-
-            this.renderInventory();
-            this.updateScoreUI();
-
-            if (state.currentStoryId) {
-                // Resume in Story
-                const story = this.storiesData.find(s => s.id === state.currentStoryId);
-                if (story) {
-                    this.currentStory = story;
-                    document.getElementById('main-menu').classList.add('hidden');
-                    this.storySelectionScreen.classList.add('hidden');
-                    document.getElementById('gameplay-ui').classList.remove('hidden');
-                    this.loadScene(state.currentSceneId);
-                } else {
-                    console.error("Saved story not found");
-                    this.openStorySelection();
-                }
-            } else {
-                // Resume at Selection
-                this.openStorySelection();
-            }
-        } catch (e) {
-            console.error("Failed to load save", e);
-            localStorage.removeItem('cyoa_save_data');
-        }
+        this.ui.showGameOver(message, isVictory, this.state.runScore, this.state.highScore);
     }
 
     openEndingsGallery() {
-        document.getElementById('main-menu').classList.add('hidden');
-        this.endingsScreen.classList.remove('hidden');
-        this.renderEndingsGallery();
+        this.ui.hideAllScreens();
+        this.ui.endingsScreen.classList.remove('hidden');
+        this.ui.renderEndingsGallery(this.storiesData, this.state.discoveredEndings);
     }
 
-    renderEndingsGallery() {
-        this.endingsGrid.innerHTML = '';
+    // Proxy for Main.js
+    hasSave() { return this.state.hasSave(); }
+    loadGame() {
+        const data = this.state.loadGame();
+        if (!data) return;
 
-        this.storiesData.forEach(story => {
-            // Create Header
-            const header = document.createElement('h3');
-            header.innerText = story.title;
-            header.style.gridColumn = "1 / -1";
-            header.style.marginTop = "1rem";
-            header.style.borderBottom = "1px solid rgba(255,255,255,0.2)";
-            this.endingsGrid.appendChild(header);
+        this.state.isRunActive = true;
+        this.ui.updateScoreUI(this.state.runScore);
+        this.ui.renderInventory(this.state.inventory, this.itemsData, this.state.isRunActive);
 
-            if (story.endings) {
-                Object.keys(story.endings).forEach(id => {
-                    const data = story.endings[id];
-                    const isUnlocked = this.discoveredEndings.includes(id);
-
-                    const card = document.createElement('div');
-                    card.classList.add('ending-card');
-                    if (!isUnlocked) card.classList.add('locked');
-
-                    const imgHTML = isUnlocked
-                        ? `<img src="${data.image}" class="ending-thumb">`
-                        : `<div class="ending-thumb" style="display:flex;align-items:center;justify-content:center;font-size:2rem;background:#222;">🔒</div>`;
-
-                    const title = isUnlocked ? data.title : '???';
-
-                    card.innerHTML = `
-                        ${imgHTML}
-                        <div class="ending-title">${title}</div>
-                    `;
-                    this.endingsGrid.appendChild(card);
-                });
+        if (data.currentStoryId) {
+            const story = this.storiesData.find(s => s.id === data.currentStoryId);
+            if (story) {
+                this.currentStory = story;
+                this.ui.hideAllScreens();
+                this.ui.gameplayUI.classList.remove('hidden');
+                this.loadScene(data.currentSceneId);
+            } else {
+                this.openStorySelection();
             }
-        });
-    }
-
-    updateHighScoreUI() {
-        if (this.highScoreDisplay) {
-            this.highScoreDisplay.innerText = `Total High Score: ${this.highScore}`;
+        } else {
+            this.openStorySelection();
         }
     }
 }
